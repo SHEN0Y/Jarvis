@@ -37,3 +37,5 @@ wikipedia==1.4.0
 opencv-contrib-python
 pytesseract
 numpy
+anthropic>=0.40.0
+python-dotenv>=1.0.0

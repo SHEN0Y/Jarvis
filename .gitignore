@@ -142,4 +142,7 @@ cython_debug/
 .idea
 
 # Runtime output
-screenshots/
+screenshots/.env
+.venv/
+__pycache__/
+*.pyc
