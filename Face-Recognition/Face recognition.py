@@ -1,20 +1,35 @@
 import cv2
+import json
+import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 recognizer = cv2.face.LBPHFaceRecognizer_create() # Local Binary Patterns Histograms
-recognizer.read('trainer/trainer.yml')   #load trained model
-cascadePath = "haarcascade_frontalface_default.xml"
+trainer_path = os.path.join(BASE_DIR, "trainer", "trainer.yml")
+if not os.path.isfile(trainer_path):
+    sys.exit(f"Trained model not found: {trainer_path}. Run 'Model Trainer.py' after capturing samples.")
+recognizer.read(trainer_path)   #load trained model
+cascadePath = os.path.join(BASE_DIR, "haarcascade_frontalface_default.xml")
+if not os.path.isfile(cascadePath):
+    cascadePath = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
 faceCascade = cv2.CascadeClassifier(cascadePath) #initializing haar cascade for object detection approach
 
 font = cv2.FONT_HERSHEY_SIMPLEX #denotes the font type
 
 
-id = 2 #number of persons you want to Recognize
-
-
-names = ['','avi']  #names, leave first empty bcz counter starts from 0
+names = {}
+names_path = os.path.join(BASE_DIR, "names.json")
+if os.path.isfile(names_path):
+    with open(names_path, encoding="utf-8") as names_file:
+        names = {int(key): value for key, value in json.load(names_file).items()}
 
 
 cam = cv2.VideoCapture(0, cv2.CAP_DSHOW) #cv2.CAP_DSHOW to remove warning
+if not cam.isOpened():
+    cam = cv2.VideoCapture(0)
+if not cam.isOpened():
+    sys.exit("Could not open the camera.")
 cam.set(3, 640) # set video FrameWidht
 cam.set(4, 480) # set video FrameHeight
 
@@ -27,6 +42,8 @@ minH = 0.1*cam.get(4)
 while True:
 
     ret, img =cam.read() #read the frames using the above created object
+    if not ret:
+        break
 
     converted_image = cv2.cvtColor(img,cv2.COLOR_BGR2GRAY)  #The function converts an input image from one color space to another
 
@@ -44,9 +61,9 @@ while True:
         id, accuracy = recognizer.predict(converted_image[y:y+h,x:x+w]) #to predict on every single image
 
         # Check if accuracy is less them 100 ==> "0" is perfect match 
-        if (accuracy < 100):
-            id = names[id]
-            accuracy = "  {0}%".format(round(100 - accuracy))
+        if (accuracy < 70):
+            id = names.get(id, f"user {id}")
+            accuracy = "  {0}%".format(round(max(0, 100 - accuracy)))
 
         else:
             id = "unknown"

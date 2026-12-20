@@ -1,61 +1,41 @@
-from difflib import get_close_matches
-import pyttsx3
 import json
-import speech_recognition as sr
+import os
+from difflib import get_close_matches
 
-data = json.load(open('data.json'))
-engine = pyttsx3.init()
-voices = engine.getProperty('voices')
-engine.setProperty('voice', voices[0].id)
+from helpers import speak, takeCommand
 
-
-def speak(audio):
-    engine.say(audio)
-    engine.runAndWait()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(BASE_DIR, "data.json"), encoding="utf-8") as dictionary_file:
+    data = json.load(dictionary_file)
 
 
-def takeCommand():
-    r = sr.Recognizer()
-    with sr.Microphone() as source:
-        print('Listening...')
-        r.pause_threshold = 1
-        r.energy_threshold = 494
-        r.adjust_for_ambient_noise(source, duration=1.5)
-        audio = r.listen(source)
-
-    try:
-        print('Recognizing..')
-        query = r.recognize_google(audio, language='en-in')
-        print(f'User said: {query}\n')
-
-    except Exception as e:
-        # print(e)
-
-        print('Say that again please...')
-        return 'None'
-    return query
+def _definition(value) -> str:
+    if isinstance(value, list):
+        return ". ".join(str(item) for item in value[:2])
+    return str(value)
 
 
 def translate(word):
-    word = word.lower()
+    word = (word or "").lower().strip()
+    if not word or word == "none":
+        speak("I did not hear a word to look up.")
+        return
     if word in data:
-        speak(data[word])
+        speak(_definition(data[word]))
     elif len(get_close_matches(word, data.keys())) > 0:
-        x = get_close_matches(word, data.keys())[0]
-        speak('Did you mean ' + x +
-              ' instead,  respond with Yes or No.')
-        ans = takeCommand().lower()
-        if 'yes' in ans:
-            speak(data[x])
-        elif 'no' in ans:
-            speak("Word doesn't exist. Please make sure you spelled it correctly.")
+        suggestion = get_close_matches(word, data.keys())[0]
+        speak("Did you mean " + suggestion + " instead? Respond with yes or no.")
+        answer = takeCommand().lower()
+        if "yes" in answer:
+            speak(_definition(data[suggestion]))
+        elif "no" in answer:
+            speak("That word is not in the dictionary. Please check the spelling.")
         else:
-            #changed from we to I
             speak("I did not understand your entry.")
-
     else:
-        speak("Word doesn't exist. Please double check it.")
+        speak("That word is not in the dictionary. Please double check it.")
 
 
-if __name__ == '__main__':
-    translate()
+if __name__ == "__main__":
+    speak("What word should I look up?")
+    translate(takeCommand())

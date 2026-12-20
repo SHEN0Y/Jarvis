@@ -1,28 +1,64 @@
-import cv2
-import pytesseract
+import os
+import shutil
 
-pytesseract.pytesseract.tesseract_cmd="C:\Program Files\Tesseract-OCR\\tesseract.exe"
+import cv2
+
+try:
+    import pytesseract
+except ImportError:
+    pytesseract = None
+
+
+def _tesseract_command():
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    default = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    if os.path.isfile(default):
+        return default
+    return None
 
 
 def OCR():
-    frameWidth= 640         # CAMERA RESOLUTION
-    frameHeight = 480
-    brightness = 180
+    if pytesseract is None:
+        print("pytesseract is not installed.")
+        return
 
-    cap=cv2.VideoCapture(0)
-    cap.set(3, frameWidth)
-    cap.set(4, frameHeight)
-    cap.set(10, brightness)
+    command = _tesseract_command()
+    if not command:
+        print("Tesseract OCR is not installed. Install it from https://github.com/tesseract-ocr/tesseract")
+        return
+    pytesseract.pytesseract.tesseract_cmd = command
 
+    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    if not cap.isOpened():
+        cap = cv2.VideoCapture(0)
+    if not cap.isOpened():
+        print("Could not open the camera.")
+        return
 
-    # forlive video testing
+    cap.set(3, 640)
+    cap.set(4, 480)
+    cap.set(10, 180)
+
     while True:
         success, img = cap.read()
-        imgT = img.copy()
-        textRecongized = pytesseract.image_to_string(img,lang='eng');textRecongized=textRecongized.replace("\n\x0c", "");
-        print(textRecongized)
-        imgT=cv2.putText(imgT,textRecongized,(img.shape[0]+120,img.shape[1]+120), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0,255,0), 1, cv2.LINE_AA)
-        cv2.imshow("Image", imgT)
-        
-        if cv2.waitKey(1) and 0xFF == ord('q'):    
+        if not success:
             break
+        imgT = img.copy()
+        text_recognized = pytesseract.image_to_string(img, lang="eng")
+        text_recognized = text_recognized.replace("\n\x0c", "").strip()
+        print(text_recognized)
+        shown = text_recognized.replace("\n", " ")[:80]
+        cv2.putText(imgT, shown, (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2, cv2.LINE_AA)
+        cv2.imshow("Image", imgT)
+
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    OCR()
